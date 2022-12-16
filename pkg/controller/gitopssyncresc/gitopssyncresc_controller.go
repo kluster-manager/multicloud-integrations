@@ -347,9 +347,10 @@ func (r *GitOpsSyncResource) createOrUpdateAppSetReportConditions(appReportsMap 
 		appReportsMap[reportKey] = report
 	}
 
+	var operationStateError *appsetreport.Condition
 	reportConditions := make([]appsetreport.Condition, 0)
-	eCond, _ := regexp.Compile("_internalCondition.*Error")
-	wCond, _ := regexp.Compile("_internalCondition.*Warning")
+	eCond, _ := regexp.Compile("_condition.*Error")
+	wCond, _ := regexp.Compile("_condition.*Warning")
 	for k, v := range appsetResource {
 		// Add app name to map
 		clusterAppsetNameMap := managedClusterAppNameMap[reportKey]
@@ -364,10 +365,36 @@ func (r *GitOpsSyncResource) createOrUpdateAppSetReportConditions(appReportsMap 
 		}
 
 		repCond := &appsetreport.Condition{
-			Type:    string(k[18:]),
+			Type:    string(k[10:]),
 			Message: v.(string),
 		}
-		reportConditions = append(reportConditions, *repCond)
+
+		if repCond.Type == "OperationError" {
+			operationStateError = repCond
+		} else {
+			reportConditions = append(reportConditions, *repCond)
+		}
+	}
+
+	// Check for duplicate operation state in condition before adding it
+	if operationStateError != nil {
+		foundCondition := false
+		for _, con := range reportConditions {
+			opStateReason := ""
+			index := strings.Index(con.Message, "reason:")
+			if index != -1 {
+				opStateReason = con.Message[index : len(con.Message)-3]
+			}
+
+			if opStateReason != "" && strings.Contains(operationStateError.Message, opStateReason) {
+				foundCondition = true
+				break
+			}
+		}
+
+		if !foundCondition {
+			reportConditions = append(reportConditions, *operationStateError)
+		}
 	}
 
 	clusterConditions := report.Statuses.ClusterConditions
