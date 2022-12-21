@@ -480,8 +480,8 @@ func (r *ReconcilePullModelAggregation) cleanupReports() error {
 		klog.V(4).Info("Checking file ", appsetName)
 
 		if len(names) > 1 {
-			YAMLFile := types.NamespacedName{Namespace: names[0], Name: names[1]}
-			klog.V(4).Info("Check if corresponding appset exists for YAML, ", YAMLFile)
+			appsetNsN := types.NamespacedName{Namespace: names[0], Name: names[1]}
+			klog.V(4).Info("Check if corresponding appset exists for YAML, ", appsetNsN)
 
 			existingAppset := &argov1alpha1.ApplicationSet{
 				TypeMeta: metav1.TypeMeta{
@@ -490,11 +490,11 @@ func (r *ReconcilePullModelAggregation) cleanupReports() error {
 				},
 			}
 
-			if err := r.Get(context.TODO(), YAMLFile, existingAppset); err != nil {
+			if err := r.Get(context.TODO(), appsetNsN, existingAppset); err != nil {
 				if errors.IsNotFound(err) {
 					klog.Info("Appset not found for YAML ", appsetName)
 
-					missingAppset = append(missingAppset, types.NamespacedName{Namespace: YAMLFile.Namespace, Name: YAMLFile.Name})
+					missingAppset = append(missingAppset, appsetNsN)
 				} else {
 					klog.Warning("Error retrieving appset ", err)
 				}
@@ -503,24 +503,6 @@ func (r *ReconcilePullModelAggregation) cleanupReports() error {
 	}
 
 	for _, m := range missingAppset {
-		existingAppsetReport := &appsetreportV1alpha1.MulticlusterApplicationSetReport{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "MulticlusterApplicationSetReport",
-				APIVersion: "apps.open-cluster-management.io/v1alpha1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: m.Namespace,
-				Name:      m.Name,
-			},
-		}
-
-		// Remove report
-		if err := r.Delete(context.TODO(), existingAppsetReport); err != nil {
-			if errors.IsNotFound(err) {
-				klog.Info("Couldn't find Multiclusterappsetreport to delete ", err)
-			}
-		}
-
 		// Remove yaml
 		YAML := fmt.Sprintf("%s_%s.yaml", m.Namespace, m.Name)
 		if err := os.Remove(filepath.Join(r.ResourceDir, YAML)); err != nil {
