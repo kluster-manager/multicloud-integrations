@@ -108,19 +108,19 @@ func (r *ReconcilePullModelAggregation) houseKeeping() {
 	// create or update all MulticlusterApplicationSetReport objects in the appset NS
 	err := r.generateAggregation()
 	if err != nil {
-		klog.Warning("error while generating ArgoCD application aggregation, err: ", err)
+		klog.Warning("error occurred while generating ArgoCD application aggregation, err: ", err)
 	}
 
-	klog.Info("Finish aggregating all ArgoCD application manifestworks.")
+	klog.Info("Finished aggregating all ArgoCD application manifestworks.")
 
 	klog.Info("Start cleaning all MultiClusterApplicationSet reports.")
 
 	err = r.cleanupReports()
 	if err != nil {
-		klog.Warning("error while cleaning MultiClusterApplicationSet reports, err: ", err)
+		klog.Warning("error occurred while cleaning MultiClusterApplicationSet reports, err: ", err)
 	}
 
-	klog.Info("Finish cleaning all MultiClusterApplicationSet reports.")
+	klog.Info("Finished cleaning all MultiClusterApplicationSet reports.")
 }
 
 func (r *ReconcilePullModelAggregation) generateAggregation() error {
@@ -353,8 +353,16 @@ func (r *ReconcilePullModelAggregation) generateSummary(appSetClusterStatusMap m
 		}
 	}
 
+	summary := appsetreportV1alpha1.ReportSummary{
+		Synced:     strconv.Itoa(synced),
+		NotSynced:  strconv.Itoa(notSynced),
+		Healthy:    strconv.Itoa(healthy),
+		NotHealthy: strconv.Itoa(notHealthy),
+		InProgress: strconv.Itoa(inProgress),
+		Clusters:   strconv.Itoa(clusters),
+	}
 	if clusters != (synced+notSynced) || clusters != (healthy+notHealthy) {
-		klog.Warning("Total number of clusters does not add up")
+		klog.Warningf("Total number of clusters does not add up, %v", summary)
 	}
 
 	// Combine cluster conditions from manifestwork and yaml
@@ -379,14 +387,7 @@ func (r *ReconcilePullModelAggregation) generateSummary(appSetClusterStatusMap m
 	sort.Sort(AppSetClusterConditionsSorter(res))
 	klog.V(4).Info("Sorted cluster conditions list", res)
 
-	return appsetreportV1alpha1.ReportSummary{
-		Synced:     strconv.Itoa(synced),
-		NotSynced:  strconv.Itoa(notSynced),
-		Healthy:    strconv.Itoa(healthy),
-		NotHealthy: strconv.Itoa(notHealthy),
-		InProgress: strconv.Itoa(inProgress),
-		Clusters:   strconv.Itoa(clusters),
-	}, res
+	return summary, res
 }
 
 func (r *ReconcilePullModelAggregation) newAppSetReport(appsetNs, appsetName string, appsetResources []appsetreportV1alpha1.ResourceRef,
@@ -430,7 +431,7 @@ func (r *ReconcilePullModelAggregation) compareAppSetReports(report1, report2 *a
 	}
 
 	if len(report1.Statuses.Resources) != len(report2.Statuses.Resources) {
-		klog.V(4).Infof("Resources length not same report1: %v report2: %v", report1.Statuses.Resources, report2.Statuses.Resources)
+		klog.V(4).Infof("Resources length not same, report1: %v report2: %v", report1.Statuses.Resources, report2.Statuses.Resources)
 
 		isSame = false
 	} else {
@@ -440,14 +441,14 @@ func (r *ReconcilePullModelAggregation) compareAppSetReports(report1, report2 *a
 
 		// check equality of resources
 		if !equality.Semantic.DeepEqual(report1.Statuses.Resources, report2.Statuses.Resources) {
-			klog.V(4).Infof("Resources not same report1: %v report2: %v", report1.Statuses.Resources, report2.Statuses.Resources)
+			klog.V(4).Infof("Resources not same, report1: %v report2: %v", report1.Statuses.Resources, report2.Statuses.Resources)
 
 			isSame = false
 		}
 	}
 
 	if len(report1.Statuses.ClusterConditions) != len(report2.Statuses.ClusterConditions) {
-		klog.V(4).Infof("ClusterConditions length not same report1: %v report2: %v", report1.Statuses.ClusterConditions, report2.Statuses.ClusterConditions)
+		klog.V(4).Infof("ClusterConditions length not same, report1: %v report2: %v", report1.Statuses.ClusterConditions, report2.Statuses.ClusterConditions)
 
 		isSame = false
 	} else {
@@ -457,7 +458,7 @@ func (r *ReconcilePullModelAggregation) compareAppSetReports(report1, report2 *a
 
 		// check equality of clusterConditions
 		if !equality.Semantic.DeepEqual(report1.Statuses.ClusterConditions, report2.Statuses.ClusterConditions) {
-			klog.V(4).Infof("ClusterConditions not same report1: %v report2: %v", report1.Statuses.ClusterConditions, report2.Statuses.ClusterConditions)
+			klog.V(4).Infof("ClusterConditions not same, report1: %v report2: %v", report1.Statuses.ClusterConditions, report2.Statuses.ClusterConditions)
 
 			isSame = false
 		}

@@ -100,7 +100,20 @@ var (
 		},
 	}
 
-	// Reports
+	sampleManifestWorkDummy = &v1.ManifestWork{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "cluster1-dummy-app",
+			Namespace: "cluster1",
+			Annotations: map[string]string{
+				"apps.open-cluster-management.io/hosting-applicationset": "",
+			},
+			Labels: map[string]string{
+				"apps.open-cluster-management.io/application-set": "true",
+			},
+		},
+	}
+
+	// AppSetReports
 
 	sampleMulticlusterApplicationSetReport1 = &appsetreportV1alpha1.MulticlusterApplicationSetReport{
 		ObjectMeta: metav1.ObjectMeta{
@@ -118,6 +131,7 @@ var (
 			Namespace: "openshift-gitops",
 			Labels: map[string]string{
 				"apps.open-cluster-management.io/hosting-applicationset": "openshift-gitops.appset-2",
+				"diff-labels-test": "true",
 			},
 		},
 	}
@@ -128,6 +142,16 @@ var (
 			Namespace: "openshift-gitops",
 			Labels: map[string]string{
 				"apps.open-cluster-management.io/hosting-applicationset": "openshift-gitops.bgd-app-5",
+			},
+		},
+	}
+
+	sampleMulticlusterApplicationSetReportDummy = &appsetreportV1alpha1.MulticlusterApplicationSetReport{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "dummy-app",
+			Namespace: "openshift-gitops",
+			Labels: map[string]string{
+				"apps.open-cluster-management.io/hosting-applicationset": "",
 			},
 		},
 	}
@@ -244,6 +268,22 @@ var (
 		},
 	}
 
+	sampleAppsetDummy = &argov1alpha1.ApplicationSet{
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "ApplicationSet",
+			APIVersion: "argoproj.io/v1alpha1",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "dummy-app",
+			Namespace: "openshift-gitops",
+		},
+		Spec: argov1alpha1.ApplicationSetSpec{
+			Generators: []argov1alpha1.ApplicationSetGenerator{},
+		},
+	}
+
+	// Resource list yaml
+
 	bgdAppData5 = `statuses:
   resources:
   - apiVersion: apps/v1
@@ -293,10 +333,13 @@ func TestReconcilePullModel(t *testing.T) {
 	g.Expect(c.Create(ctx, sampleAppsetBgd2.DeepCopy())).NotTo(HaveOccurred())
 	g.Expect(c.Create(ctx, sampleAppsetBgd3.DeepCopy())).NotTo(HaveOccurred())
 	g.Expect(c.Create(ctx, sampleAppsetBgd4.DeepCopy())).NotTo(HaveOccurred())
+	g.Expect(c.Create(ctx, sampleAppsetDummy.DeepCopy())).NotTo(HaveOccurred())
 
+	// Create appset reports
 	g.Expect(c.Create(ctx, sampleMulticlusterApplicationSetReport1.DeepCopy())).NotTo(HaveOccurred())
 	g.Expect(c.Create(ctx, sampleMulticlusterApplicationSetReport2.DeepCopy())).NotTo(HaveOccurred())
 	g.Expect(c.Create(ctx, sampleMulticlusterApplicationSetReportBgd5.DeepCopy())).NotTo(HaveOccurred())
+	g.Expect(c.Create(ctx, sampleMulticlusterApplicationSetReportDummy.DeepCopy())).NotTo(HaveOccurred())
 
 	// need to create a manifestwork
 	g.Expect(c.Create(ctx, sampleManifestWork1.DeepCopy())).NotTo(HaveOccurred())
@@ -304,6 +347,7 @@ func TestReconcilePullModel(t *testing.T) {
 	g.Expect(c.Create(ctx, sampleManifestWork3.DeepCopy())).NotTo(HaveOccurred())
 	g.Expect(c.Create(ctx, sampleManifestWork4.DeepCopy())).NotTo(HaveOccurred())
 	g.Expect(c.Create(ctx, sampleManifestWork5.DeepCopy())).NotTo(HaveOccurred())
+	g.Expect(c.Create(ctx, sampleManifestWorkDummy.DeepCopy())).NotTo(HaveOccurred())
 
 	// create bgd-app-5 yaml
 	f, err := os.Create("../../../examples/openshift-gitops_bgd-app-5.yaml")
@@ -316,7 +360,7 @@ func TestReconcilePullModel(t *testing.T) {
 
 	time.Sleep(4 * time.Second)
 
-	// Test 1: sycned and healthy with manifestwork and yaml
+	// Test 1: sycned and healthy status with existing manifestwork and resource list yaml
 	mw := &v1.ManifestWork{}
 	g.Expect(c.Get(ctx, types.NamespacedName{Namespace: "cluster1", Name: "cluster1-bgd-app"}, mw)).NotTo(HaveOccurred())
 
@@ -339,6 +383,7 @@ func TestReconcilePullModel(t *testing.T) {
 	g.Expect(c.Status().Update(ctx, newMw)).NotTo(HaveOccurred())
 	time.Sleep(4 * time.Second)
 
+	// verify manifestwork was updated properly.
 	g.Expect(c.Get(ctx, types.NamespacedName{Namespace: "cluster1", Name: "cluster1-bgd-app"}, mw)).NotTo(HaveOccurred())
 	newMw = mw.DeepCopy()
 	g.Expect(newMw.Status.ResourceStatus.Manifests[0].StatusFeedbacks.Values).To(Equal([]v1.FeedbackValue{
@@ -384,7 +429,7 @@ func TestReconcilePullModel(t *testing.T) {
 		},
 	}))
 
-	// Test 2: no resource yaml but MulticlusterApplicationSetReport exists beforehand
+	// Test 2: no corresponding resource list yaml but MulticlusterApplicationSetReport exists beforehand
 	g.Expect(c.Get(ctx, types.NamespacedName{Namespace: "openshift-gitops", Name: "appset-2"}, appsetReport)).NotTo(HaveOccurred())
 	g.Expect(appsetReport.Statuses.Resources).To(BeNil())
 	g.Expect(appsetReport.Statuses.ClusterConditions).To(Equal([]appsetreportV1alpha1.ClusterCondition{
@@ -396,7 +441,7 @@ func TestReconcilePullModel(t *testing.T) {
 		},
 	}))
 
-	// Test 3: no resource yaml but MulticlusterApplicationSetReport does not exist beforehand
+	// Test 3: no corresponding resource list yaml but MulticlusterApplicationSetReport does not exist beforehand
 	g.Expect(c.Get(ctx, types.NamespacedName{Namespace: "openshift-gitops", Name: "appset-3"}, appsetReport)).NotTo(HaveOccurred())
 	g.Expect(appsetReport.Statuses.Resources).To(BeNil())
 	g.Expect(appsetReport.Statuses.ClusterConditions).To(Equal([]appsetreportV1alpha1.ClusterCondition{
@@ -407,9 +452,9 @@ func TestReconcilePullModel(t *testing.T) {
 			Conditions:   nil,
 		},
 	}))
-
 	time.Sleep(4 * time.Second)
-	// Test 4: Update manifestwork to be synced & progressing. No existing MulticlusterApplicationSetReport
+
+	// Test 4: Update manifestwork status to be synced & progressing. No existing MulticlusterApplicationSetReport
 	g.Expect(c.Get(ctx, types.NamespacedName{Namespace: "cluster1", Name: "cluster1-bgd-app-4"}, mw)).NotTo(HaveOccurred())
 
 	newMw = mw.DeepCopy()
@@ -431,6 +476,7 @@ func TestReconcilePullModel(t *testing.T) {
 	g.Expect(c.Status().Update(ctx, newMw)).NotTo(HaveOccurred())
 	time.Sleep(4 * time.Second)
 
+	// verify manifestwork was updated properly.
 	g.Expect(c.Get(ctx, types.NamespacedName{Namespace: "cluster1", Name: "cluster1-bgd-app-4"}, mw)).NotTo(HaveOccurred())
 	newMw = mw.DeepCopy()
 	g.Expect(newMw.Status.ResourceStatus.Manifests[0].StatusFeedbacks.Values).To(Equal([]v1.FeedbackValue{
