@@ -273,7 +273,6 @@ func (r *GitOpsSyncResource) getArgoAppsFromSearch(cluster, appsetNs, appsetName
 	req.Header.Set("Content-Type", "application/json")
 	bearer := "Bearer " + r.Token
 	req.Header.Add("Authorization", bearer)
-	klog.V(1).Infof("Bearer Token: %v", bearer)
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
