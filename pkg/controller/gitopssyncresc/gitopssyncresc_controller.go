@@ -54,11 +54,44 @@ const (
 	AccessToken       = "ACCESS_TOKEN"
 )
 
+type DataSender interface {
+	Send(httpClient *http.Client, req *http.Request) (map[string]interface{}, error)
+}
+
+type HttpDataSender struct{}
+
+func (c *HttpDataSender) Send(httpClient *http.Client, req *http.Request) (map[string]interface{}, error) {
+	respData := make(map[string]interface{})
+
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		klog.Info(err.Error())
+		return respData, err
+	}
+
+	// Parse search results
+	defer resp.Body.Close()
+	body, err := ioutil.ReadAll(resp.Body)
+	if err != nil {
+		return respData, err
+	}
+
+	str1 := string(body[:])
+	klog.V(1).Infof("resp: %v", str1)
+
+	if err := json.Unmarshal(body, &respData); err != nil {
+		return respData, err
+	}
+
+	return respData, nil
+}
+
 type GitOpsSyncResource struct {
 	Client      client.Client
 	Interval    int
 	ResourceDir string
 	Token       string
+	DataSender  DataSender
 }
 
 var ExcludeResourceList = []string{"ApplicationSet", "Application", "EndpointSlice", "Pod", "ReplicaSet"}
@@ -76,6 +109,7 @@ func Add(mgr manager.Manager, interval int, resourceDir string) error {
 		Interval:    interval,
 		ResourceDir: resourceDir,
 		Token:       token,
+		DataSender:  &HttpDataSender{},
 	}
 
 	// Create resourceDir if it does not exist
@@ -274,26 +308,7 @@ func (r *GitOpsSyncResource) getArgoAppsFromSearch(cluster, appsetNs, appsetName
 	bearer := "Bearer " + r.Token
 	req.Header.Add("Authorization", bearer)
 
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		klog.Info(err.Error())
-		return nil, nil, err
-	}
-
-	// Parsse search results
-	defer resp.Body.Close()
-	body, err := ioutil.ReadAll(resp.Body)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	str1 := string(body[:])
-	klog.V(1).Infof("resp: %v", str1)
-
-	respData := make(map[string]interface{})
-	if err := json.Unmarshal(body, &respData); err != nil {
-		return nil, nil, err
-	}
+	respData, err := r.DataSender.Send(httpClient, req)
 
 	searchResults := respData["data"].(map[string]interface{})["searchResult"].([]interface{})
 	if len(searchResults) == 0 {
