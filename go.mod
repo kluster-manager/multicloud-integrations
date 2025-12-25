@@ -14,12 +14,8 @@ require (
 	k8s.io/client-go v0.24.11
 	k8s.io/klog v1.0.0
 	open-cluster-management.io/api v0.10.0
+	open-cluster-management.io/managed-serviceaccount v0.2.0
 	sigs.k8s.io/controller-runtime v0.12.3
-)
-
-require (
-	gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c // indirect
-	open-cluster-management.io/managed-serviceaccount v0.2.0 // indirect
 )
 
 require (
@@ -43,7 +39,7 @@ require (
 	github.com/go-openapi/swag v0.21.1 // indirect
 	github.com/gobuffalo/flect v0.2.4 // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
-	github.com/golang-jwt/jwt/v4 v4.3.0 // indirect
+	github.com/golang-jwt/jwt/v4 v4.5.2 // indirect
 	github.com/golang/groupcache v0.0.0-20210331224755-41bb18bfe9da // indirect
 	github.com/golang/protobuf v1.5.2 // indirect
 	github.com/google/gnostic v0.6.9 // indirect
